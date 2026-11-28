@@ -64,6 +64,7 @@ const communeLinks = [
       { label: "Bruit et voisinage", href: "/vivre#bruit" },
       { label: "Bus et mobilité", href: "/vivre#mobilite" },
       { label: "Télé-alarme", href: "/vivre#telealarme" },
+      { label: "Salle des fêtes", href: "/salles" },
     ],
   },
   {
