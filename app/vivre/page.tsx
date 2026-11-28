@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Card } from "@/components/ui/Card";
 import { Section } from "@/components/ui/Section";
 import { PageHero } from "@/components/ui/PageHero";
@@ -234,6 +235,17 @@ export default function VivrePage() {
               </p>
             </div>
           </div>
+        </Section>
+
+        <Section id="salles" title="Salles communales">
+          <p className="text-ink-muted">
+            Tarifs, capacités et caution de la salle des fêtes, et mention de la
+            salle Bon Accueil :{" "}
+            <Link href="/salles" className="font-medium text-sage-dark underline">
+              voir la page Salles
+            </Link>
+            .
+          </p>
         </Section>
 
         <Section id="telealarme" title="Télé-alarme">
