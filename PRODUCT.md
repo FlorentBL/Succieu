@@ -26,7 +26,7 @@ Site officiel de la commune de Succieu (Isère, 38300, Nord-Isère) : informatio
 
 ## Capabilities and Constraints
 
-- Pages : Accueil, Ma Mairie (conseil municipal, CCAS, identité et histoire), Mes démarches (administratif, urbanisme), Vivre à Succieu, Petite enfance et école, Associations et professionnels, Contact.
+- Pages : Accueil, Ma Mairie (conseil municipal, CCAS, identité et histoire), Mes démarches (administratif, urbanisme), Vivre à Succieu, Salles (salle des fêtes : tarifs, capacités, caution ; mention de la salle Bon Accueil), Petite enfance et école, Associations et professionnels, Contact.
 - Contenus repris de l'ancien site WordPress (`ancien.md`). Aucune information ne doit être inventée : horaires, contacts et liens viennent de `lib/site.ts`.
 - Pas de photo fournie par la mairie pour l'instant : seule une vue aérienne du village (1024 px) est disponible ; les emplacements photo doivent fonctionner sans image.
 - Accessibilité : public de tout âge, contrastes AA au minimum, usage au téléphone.
