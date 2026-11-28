@@ -43,3 +43,6 @@ next-env.d.ts
 
 # données de l espace bureau (hors build)
 /data/
+
+# rapports d audit sécurité (conservés hors dépôt dans Succieu-prive)
+/docs/audit-securite/
