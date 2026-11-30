@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 import { focusRing } from "@/components/bureau/fields";
 import { TextSizeControl } from "./TextSize";
 
-export type NavItem = { href: string; label: string; level?: "read" | "write" };
+export type NavItem = { href: string; label: string; level?: "read" | "detail" | "write" };
 
 function isActive(pathname: string, href: string) {
   return href === "/espace-bureau" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
@@ -102,7 +102,7 @@ export function HubNav({ items, displayName }: { items: NavItem[]; displayName: 
           </nav>
         </div>
       </div>
-      {current?.level === "read" ? (
+      {current?.level === "read" || current?.level === "detail" ? (
         <div className="border-b border-colza/60 bg-colza-pale">
           <p role="status" className="mx-auto max-w-6xl px-4 py-2.5 text-[0.95rem] text-ink sm:px-6 lg:px-8">
             <span className="font-semibold">Lecture seule.</span> Vous pouvez consulter « {current.label} » mais pas le modifier.

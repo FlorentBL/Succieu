@@ -7,11 +7,13 @@ import { Modal } from "@/components/salle-des-fetes/Modal";
 import { btnDanger, btnPrimary, btnSecondary } from "@/components/moderation/ui";
 import { CATEGORY_LABEL, HUB_CATEGORIES, categorySummary, displayCategory, groupByCategory, type DisplayCategory, type HubCategory } from "@/lib/hub/categories";
 import { isCustomized, membersOf, planApply, type ApplyPlan, type GroupTemplates } from "@/lib/hub/group-rights";
-import { ACCESS_LEVELS, HUB_MODULES, type AccessLevel } from "@/lib/hub/modules";
+import { DETAIL_MODULES, HUB_MODULES, levelsFor, type AccessLevel, type ModuleId } from "@/lib/hub/modules";
 import { noticeText } from "@/lib/hub/notice";
 import { ACTION_LABEL, call, formatDate, type AdminUser, type AuditLine, type DriveOutcome, type DriveRow, type Rights } from "./api";
 
-const LEVEL_LABEL: Record<AccessLevel, string> = { none: "Aucun", read: "Lecture", write: "Écriture" };
+const LEVEL_LABEL: Record<AccessLevel, string> = { none: "Aucun", read: "Lecture", detail: "Détail", write: "Écriture" };
+/** Libellé d'un niveau pour un module : « Occupation » remplace « Lecture » là où le niveau « Détail » existe. */
+const levelLabel = (module: ModuleId, lv: AccessLevel) => (lv === "read" && DETAIL_MODULES.includes(module) ? "Occupation" : LEVEL_LABEL[lv]);
 const card = "!p-4 sm:!p-6";
 const input = `mt-1 min-h-12 block w-full rounded-xl border border-ink-subtle/60 bg-surface px-3.5 py-2.5 text-base text-ink ${focusRing}`;
 const th = "px-3 py-2 text-left text-sm font-semibold text-ink-muted";
@@ -41,9 +43,9 @@ const EyeIcon = () => <svg {...iconProps}><path d="M2 12s3.5-7 10-7 10 7 10 7-3.
 const chip = "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold";
 
 /** Pastille de droit : icône + mot, jamais la couleur seule. */
-function RightChip({ level, label, all }: { level: AccessLevel; label: string; all?: boolean }) {
-  const text = all ? "Tout" : LEVEL_LABEL[level];
-  const aria = `${label} : ${all ? "écriture (administrateur)" : LEVEL_LABEL[level].toLowerCase()}`;
+function RightChip({ level, label, all, module }: { level: AccessLevel; label: string; all?: boolean; module: ModuleId }) {
+  const text = all ? "Tout" : levelLabel(module, level);
+  const aria = `${label} : ${all ? "écriture (administrateur)" : levelLabel(module, level).toLowerCase()}`;
   if (level === "none") return <span className="text-ink-muted" role="img" aria-label={aria} title={aria}>—</span>;
   return (
     <span role="img" aria-label={aria} title={aria} className={`${chip} ${level === "write" ? "bg-pre-pale text-moss-dark" : "bg-canvas text-ink ring-1 ring-inset ring-border-subtle"}`}>
@@ -215,7 +217,7 @@ export function HubAdminApp({ selfId }: { selfId: string }) {
                       <>
                         <span className="inline-flex items-center gap-1 font-normal" data-testid={`group-model-${g.category}`}>
                           {savedTemplates.includes(g.category as HubCategory)
-                            ? HUB_MODULES.map((m) => <RightChip key={m.id} level={templates[g.category as HubCategory][m.id]} label={SHORT_MODULE[m.id] ?? m.label} />)
+                            ? HUB_MODULES.map((m) => <RightChip key={m.id} module={m.id} level={templates[g.category as HubCategory][m.id]} label={SHORT_MODULE[m.id] ?? m.label} />)
                             : <span className="text-ink-muted">modèle non enregistré</span>}
                         </span>
                         <button type="button" id={`droits-groupe-${g.category}`} className={`${btnSecondary} !min-h-9 !px-3 !py-1 !text-sm`} aria-haspopup="dialog"
@@ -250,7 +252,7 @@ export function HubAdminApp({ selfId }: { selfId: string }) {
                     </td>
                     {HUB_MODULES.map((m) => (
                       <td key={m.id} className={`${td} text-center`}>
-                        <RightChip level={u.role === "admin" ? "write" : u.rights[m.id]} all={u.role === "admin"} label={SHORT_MODULE[m.id] ?? m.label} />
+                        <RightChip module={m.id} level={u.role === "admin" ? "write" : u.rights[m.id]} all={u.role === "admin"} label={SHORT_MODULE[m.id] ?? m.label} />
                       </td>
                     ))}
                     <td className={`${td} font-semibold ${d.tone}`} title={d.hint}><span aria-label={d.hint}>{d.label}</span></td>
@@ -326,7 +328,7 @@ function PlanPreview({ plan }: { plan: ApplyPlan }) {
       {plan.changed.length === 0 ? <p>Aucun changement : tous les comptes sont déjà conformes.</p> : (
         <ul className="list-disc space-y-1 pl-5">
           {plan.changed.map((p) => (
-            <li key={p.id}><strong>{p.displayName}</strong> : {p.changes.map((c) => `${SHORT_MODULE[c.module] ?? c.module} ${LEVEL_LABEL[c.from]} → ${LEVEL_LABEL[c.to]}`).join(", ")}</li>
+            <li key={p.id}><strong>{p.displayName}</strong> : {p.changes.map((c) => `${SHORT_MODULE[c.module] ?? c.module} ${levelLabel(c.module, c.from)} → ${levelLabel(c.module, c.to)}`).join(", ")}</li>
           ))}
         </ul>
       )}
@@ -444,10 +446,10 @@ function RightsGrid({ rights, onChange, disabled, name }: { rights: Rights; onCh
         <fieldset key={m.id} disabled={disabled} className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <legend className="sr-only">{m.label}</legend>
           <span className="min-w-44 font-semibold" aria-hidden>{m.label}</span>
-          {ACCESS_LEVELS.map((lv) => (
+          {levelsFor(m.id).map((lv) => (
             <label key={lv} className="inline-flex min-h-11 items-center gap-2">
-              <input type="radio" className="size-5" name={`${name}-${m.id}`} checked={rights[m.id] === lv} onChange={() => onChange({ ...rights, [m.id]: lv })} aria-label={`${m.label} : ${LEVEL_LABEL[lv]}`} />
-              {LEVEL_LABEL[lv]}
+              <input type="radio" className="size-5" name={`${name}-${m.id}`} checked={rights[m.id] === lv} onChange={() => onChange({ ...rights, [m.id]: lv })} aria-label={`${m.label} : ${levelLabel(m.id, lv)}`} />
+              {levelLabel(m.id, lv)}
             </label>
           ))}
         </fieldset>

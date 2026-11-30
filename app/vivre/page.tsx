@@ -239,8 +239,8 @@ export default function VivrePage() {
 
         <Section id="salles" title="Salles communales">
           <p className="text-ink-muted">
-            Tarifs, capacités et caution de la salle des fêtes, et mention de la
-            salle Bon Accueil :{" "}
+            Tarifs, capacités et caution de la salle des fêtes, et précisions sur
+            la salle Bon Accueil (réservée aux associations) :{" "}
             <Link href="/salles" className="font-medium text-sage-dark underline">
               voir la page Salles
             </Link>

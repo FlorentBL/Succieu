@@ -13,7 +13,7 @@
 //   et reçoivent le MÊME mot de passe que le hub. --reset-all : nouveau mot de passe commun aussi pour les
 //   comptes déjà présents (bascule). Sans ces variables, seul le hub est migré.
 //
-// comptes.json : [{ "displayName": "…", "identifier": "…"?, "role": "admin"|"membre"?, "rights": { "<module>": "read"|"write" }? }]
+// comptes.json : [{ "displayName": "…", "identifier": "…"?, "role": "admin"|"membre"?, "rights": { "<module>": "read"|"write" (ou "detail" pour salle-des-fetes seul) }? }]
 //   "driveLogin" : identifiant du compte drive s'il diffère (ex. « secretariat »).
 //                  `null` = pas de compte drive (aucune opération drive pour ce compte).
 //   modules : actus-agenda, espace-bureau, salle-des-fetes, documents. Fichier réel : ne jamais le versionner.

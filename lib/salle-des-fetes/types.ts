@@ -39,8 +39,8 @@ export type Reservation = {
   statusBeforeCancellation?: Status;
 };
 
-/** Vue en lecture seule : ni coordonnées personnelles ni paiements. */
-export type ReservationLite = Pick<Reservation, "id" | "status" | "purpose" | "startDate" | "endDate" | "roomTypes">;
+/** Vue « Occupation » (droit read) : objet, dates et salles seulement (ni statut, ni coordonnées, ni paiements). */
+export type ReservationLite = Pick<Reservation, "id" | "purpose" | "startDate" | "endDate" | "roomTypes">;
 
 /** Réservation en conflit renvoyée avec un 409 (sans coordonnées ni paiements). */
 export type ConflictItem = Pick<

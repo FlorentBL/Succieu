@@ -253,13 +253,14 @@ export function compareReservations(a: Pick<Reservation, "startDate" | "id">, b:
 
 export type Query = { month?: string; from?: string; to?: string; q?: string; room?: string; status?: string };
 
-/** Filtre les réservations (période, texte, salle, statut). `fullSearch` : recherche aussi nom, téléphone, mail, commune. */
+/** Filtre les réservations (période, texte, salle, statut). `fullSearch` : recherche aussi nom, téléphone, mail, commune et statut. */
 export function filterReservations(
   all: readonly Reservation[],
   query: Query,
   opts: { fullSearch: boolean },
 ): Reservation[] {
   let { from, to } = query;
+  const lite = !opts.fullSearch; // droit « Occupation » : ni filtre de statut (corbeille comprise), ni recherche hors objet
   if (query.month) {
     const m = /^(\d{4})-(\d{2})$/.exec(query.month);
     if (!m || +m[2] < 1 || +m[2] > 12) throw new AppError("validation_failed", "Mois invalide.");
@@ -270,7 +271,7 @@ export function filterReservations(
   if (from && to && from > to) throw new AppError("validation_failed", "La date de fin doit suivre la date de début.");
   const room = clean(query.room);
   if (room && !(ROOMS as readonly string[]).includes(room)) throw new AppError("validation_failed", "Salle invalide.");
-  const rawStatus = clean(query.status);
+  const rawStatus = lite ? undefined : clean(query.status);
   const status = rawStatus && rawStatus !== "all" ? normalizeStatus(rawStatus) : rawStatus;
   if (rawStatus && rawStatus !== "all" && !status) throw new AppError("validation_failed", "Statut invalide.");
   const q = fold(query.q);
@@ -282,19 +283,19 @@ export function filterReservations(
     .filter((x) => !room || x.roomTypes.includes(room as Room))
     .filter((x) => {
       if (!q) return true;
-      const hay = opts.fullSearch ? [x.id, x.name, x.purpose, x.phone, x.email, x.postalCity] : [x.id, x.purpose];
+      const hay = opts.fullSearch ? [x.id, x.name, x.purpose, x.phone, x.email, x.postalCity] : [x.purpose];
       return hay.some((v) => fold(v).includes(q));
     })
     .sort(compareReservations);
 }
 
-/** Projection pour le droit de lecture : pas de coordonnées, pas de paiements. */
+/** Projection pour le droit « Occupation » : objet, dates et salles seulement. */
 export function toLite(r: Reservation): ReservationLite {
-  return { id: r.id, status: r.status, purpose: r.purpose, startDate: r.startDate, endDate: r.endDate, roomTypes: r.roomTypes };
+  return { id: r.id, purpose: r.purpose, startDate: r.startDate, endDate: r.endDate, roomTypes: r.roomTypes };
 }
 
-export function project<T extends Reservation>(r: T, canWrite: boolean): Reservation | ReservationLite {
-  return canWrite ? r : toLite(r);
+export function project<T extends Reservation>(r: T, full: boolean): Reservation | ReservationLite {
+  return full ? r : toLite(r);
 }
 
 /**
@@ -349,7 +350,7 @@ export function csvCell(value: unknown): string {
   return `"${text}"`;
 }
 
-export function makeCsv(items: readonly (Reservation | ReservationLite)[]): string {
+export function makeCsv(items: readonly Reservation[]): string {
   const cols: [string, string][] = [
     ["ID", "id"], ["Statut", "status"], ["Du", "startDate"], ["Au", "endDate"], ["Salle(s)", "roomTypes"],
     ["Objet", "purpose"], ["Nom", "name"], ["Téléphone", "phone"], ["Mail", "email"], ["Adresse", "address"],
@@ -381,13 +382,13 @@ function foldIcsLine(line: string): string[] {
   return chunks;
 }
 
-export function makeICalendar(items: readonly (Reservation | ReservationLite)[], now = new Date()): string {
+export function makeICalendar(items: readonly Reservation[], now = new Date()): string {
   const lines = [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Mairie de Succieu//Salle des fetes//FR", "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH", "X-WR-CALNAME:Salle des fêtes de Succieu",
   ];
   for (const it of items) {
-    const stampSrc = (it as Reservation).updatedAt || (it as Reservation).createdAt || now.toISOString();
+    const stampSrc = it.updatedAt || it.createdAt || now.toISOString();
     const stamp = stampSrc.replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
     lines.push(
       "BEGIN:VEVENT",

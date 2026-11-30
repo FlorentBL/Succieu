@@ -45,8 +45,8 @@ export default async function HubHome() {
                       </p>
                     ) : null}
                     <span className="mt-auto flex items-center gap-2 pt-4 text-[0.95rem] font-semibold text-moss-dark">
-                      {m.level === "read" ? "Consulter" : "Ouvrir"}
-                      {m.level === "read" ? (
+                      {m.level !== "write" ? "Consulter" : "Ouvrir"}
+                      {m.level !== "write" ? (
                         <span className="rounded-full border border-ink-subtle/40 px-2 py-0.5 text-xs font-medium text-ink-muted">
                           Lecture seule
                         </span>

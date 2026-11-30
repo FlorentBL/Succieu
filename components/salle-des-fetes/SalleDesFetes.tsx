@@ -16,11 +16,30 @@ type DView = "upcoming" | "payments" | "keys";
 const ctl = `min-h-12 rounded-xl border border-ink-subtle/60 bg-surface px-3.5 text-base ${focusRing}`;
 const linkBtn = `inline-flex min-h-12 items-center justify-center rounded-full border border-ink-subtle/50 bg-surface px-5 font-semibold hover:bg-pre-pale ${focusRing}`;
 
+/** Entrée du planning : bouton pour « Détail » et « Écriture », simple bloc de texte (non cliquable) pour « Occupation ». */
+function CellTag({ full, onOpen, className, title, children }: { full: boolean; onOpen: () => void; className: string; title?: string; children: React.ReactNode }) {
+  return full ? (
+    <button type="button" onClick={onOpen} title={title} className={className}>{children}</button>
+  ) : (
+    <div title={title} className={className}>{children}</div>
+  );
+}
+
 function monthStart(d = new Date()) {
   return new Date(d.getFullYear(), d.getMonth(), 1);
 }
 
-export function SalleDesFetes({ canWrite }: { canWrite: boolean }) {
+export type SalleLevel = "read" | "detail" | "write";
+
+/**
+ * read = « Occupation » : planning sans statut ni coordonnées, entrées non cliquables.
+ * detail : tout le contenu, en lecture seule (aucun bouton d'écriture). write : complet.
+ */
+export function SalleDesFetes({ level }: { level: SalleLevel }) {
+  const canWrite = level === "write";
+  const full = level !== "read";
+  const neutral = "border-ink-subtle/50 bg-canvas";
+  const cls = (it: Item) => (full ? statusClass(it.status) : neutral);
   const [month, setMonth] = useState(monthStart);
   const [filters, setFilters] = useState<Filters>({ q: "", status: "", room: "" });
   const [items, setItems] = useState<Item[]>([]);
@@ -65,13 +84,13 @@ export function SalleDesFetes({ canWrite }: { canWrite: boolean }) {
       setItems(data.reservations);
       setFeedback("");
       setUpdated(new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }));
-      if (canWrite) setDash(await call<Dashboard>(`${API}/dashboard`).catch(() => null));
+      if (full) setDash(await call<Dashboard>(`${API}/dashboard`).catch(() => null));
     } catch (e) {
       if (id === reqId.current) setFeedback(e instanceof Error ? e.message : "Planning indisponible");
     } finally {
       if (id === reqId.current) setLoading(false);
     }
-  }, [qs, canWrite]);
+  }, [qs, full]);
 
   useEffect(() => {
     if (!restored) return;
@@ -87,12 +106,16 @@ export function SalleDesFetes({ canWrite }: { canWrite: boolean }) {
   }, [load]);
 
   async function open(item: Item) {
+    if (!full) return; // Occupation : rien à ouvrir
     setFeedback("Chargement de la réservation…");
     try {
       const { reservation } = await call<{ reservation: Item }>(`${API}/reservations/${encodeURIComponent(item.id)}`);
       setFeedback("");
       if (canWrite) setForm({ reservation: reservation as Reservation });
-      else setDetails({ item: reservation });
+      else {
+        const { events } = await call<{ events: AuditEvent[] }>(`${API}/audit?reservationId=${encodeURIComponent(item.id)}&limit=100`).catch(() => ({ events: [] as AuditEvent[] }));
+        setDetails({ item: reservation, audit: events });
+      }
     } catch (e) {
       setFeedback(e instanceof Error ? e.message : "Réservation introuvable");
     }
@@ -127,13 +150,17 @@ export function SalleDesFetes({ canWrite }: { canWrite: boolean }) {
     <div>
       <style>{`@media print{header,footer,nav,[data-noprint]{display:none!important}dialog{display:none!important}}`}</style>
 
-      {!canWrite ? (
+      {!full ? (
         <p className="mb-4 rounded-xl border border-colza bg-colza-pale px-4 py-3" data-noprint>
-          Consultation seule : vous pouvez voir le planning, sans les coordonnées ni les paiements.
+          Occupation de la salle : vous voyez l’objet, les dates et les salles réservées, sans autre détail.
+        </p>
+      ) : !canWrite ? (
+        <p className="mb-4 rounded-xl border border-colza bg-colza-pale px-4 py-3" data-noprint>
+          Consultation seule : vous voyez tout le détail des réservations, mais vous ne pouvez rien modifier.
         </p>
       ) : null}
 
-      {canWrite ? (
+      {full ? (
         <section className="mb-6" aria-labelledby="sdf-dash" data-noprint>
           <h2 id="sdf-dash" className="font-display text-xl font-bold">Tableau de bord</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
@@ -176,12 +203,14 @@ export function SalleDesFetes({ canWrite }: { canWrite: boolean }) {
       <form role="search" onSubmit={(e) => e.preventDefault()} className="mt-4 grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end" data-noprint>
         <label className="block"><span className="block text-[0.95rem] font-semibold">Rechercher</span>
           <input type="search" value={filters.q} autoComplete="off" onChange={(e) => setFilters({ ...filters, q: e.target.value })}
-            placeholder={canWrite ? "Nom, téléphone ou objet…" : "Objet…"} className={`${ctl} mt-1.5 w-full`} /></label>
+            placeholder={full ? "Nom, téléphone ou objet…" : "Objet…"} className={`${ctl} mt-1.5 w-full`} /></label>
+        {full ? (
         <label className="block"><span className="block text-[0.95rem] font-semibold">Statut</span>
           <select value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })} className={`${ctl} mt-1.5 w-full`}>
             <option value="">Réservations actives</option><option value="all">Tous les statuts</option><option value="demande">Demandes</option>
             <option value="option">Options</option><option value="confirmee">Confirmées</option><option value="annulee">Annulées / corbeille</option>
           </select></label>
+        ) : null}
         <label className="block"><span className="block text-[0.95rem] font-semibold">Salle</span>
           <select value={filters.room} onChange={(e) => setFilters({ ...filters, room: e.target.value })} className={`${ctl} mt-1.5 w-full`}>
             <option value="">Toutes les salles</option><option value="grande">Grande salle</option><option value="petite">Petite salle</option>
@@ -190,8 +219,8 @@ export function SalleDesFetes({ canWrite }: { canWrite: boolean }) {
       </form>
 
       <div className="mt-3 flex flex-wrap gap-2" aria-label="Exporter ou imprimer le planning" data-noprint>
-        <a className={linkBtn} href={`${API}/reservations/export.csv?${qs}`}>Exporter CSV</a>
-        <a className={linkBtn} href={`${API}/reservations/export.ics?${qs}`}>Ajouter au calendrier</a>
+        {full ? <a className={linkBtn} href={`${API}/reservations/export.csv?${qs}`}>Exporter CSV</a> : null}
+        {full ? <a className={linkBtn} href={`${API}/reservations/export.ics?${qs}`}>Ajouter au calendrier</a> : null}
         <button type="button" className={linkBtn} onClick={() => window.print()}>Imprimer / PDF</button>
       </div>
 
@@ -211,11 +240,11 @@ export function SalleDesFetes({ canWrite }: { canWrite: boolean }) {
                 <span className="text-sm font-semibold" aria-label={date.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}>{i + 1}</span>
                 <div className="mt-1 space-y-1">
                   {forDay(iso).map((it) => (
-                    <button key={it.id} type="button" onClick={() => void open(it)} title={`${title(it)} — ${roomLabel(it.roomTypes, true)}`}
-                      className={`block w-full rounded-md border-l-4 px-1.5 py-1 text-left text-xs ${statusClass(it.status)} ${focusRing}`}>
+                    <CellTag key={it.id} full={full} onOpen={() => void open(it)} title={`${title(it)} — ${roomLabel(it.roomTypes, true)}`}
+                      className={`block w-full rounded-md border-l-4 px-1.5 py-1 text-left text-xs ${cls(it)} ${full ? focusRing : ""}`}>
                       <strong className="block truncate">{it.purpose || "Réservation"}</strong>
-                      <small className="block truncate">{[statusLabel(it.status), it.name, roomLabel(it.roomTypes, true)].filter(Boolean).join(" · ")}</small>
-                    </button>
+                      <small className="block truncate">{[full ? statusLabel(it.status) : "", it.name, roomLabel(it.roomTypes, true)].filter(Boolean).join(" · ")}</small>
+                    </CellTag>
                   ))}
                 </div>
               </div>
@@ -233,15 +262,15 @@ export function SalleDesFetes({ canWrite }: { canWrite: boolean }) {
         <div className="mt-2 space-y-2 md:hidden">
           {!sorted.length ? <p className="text-ink-muted">Aucune réservation ce mois-ci.</p> : null}
           {sorted.map((it) => (
-            <button key={it.id} type="button" onClick={() => void open(it)}
-              className={`flex min-h-14 w-full items-center gap-3 rounded-xl border-l-4 px-3 py-2 text-left ${statusClass(it.status)} ${focusRing}`}>
+            <CellTag key={it.id} full={full} onOpen={() => void open(it)}
+              className={`flex min-h-14 w-full items-center gap-3 rounded-xl border-l-4 px-3 py-2 text-left ${cls(it)} ${full ? focusRing : ""}`}>
               <span className="w-24 shrink-0 font-semibold">{compactRange(it.startDate, it.endDate)}</span>
               <span className="min-w-0 flex-1">
                 <strong className="block truncate">{title(it)}</strong>
-                <small className="block text-ink-muted">{[statusLabel(it.status), roomLabel(it.roomTypes, true), it.name].filter(Boolean).join(" · ")}</small>
+                <small className="block text-ink-muted">{[full ? statusLabel(it.status) : "", roomLabel(it.roomTypes, true), it.name].filter(Boolean).join(" · ")}</small>
               </span>
-              <span aria-hidden="true">›</span>
-            </button>
+              {full ? <span aria-hidden="true">›</span> : null}
+            </CellTag>
           ))}
         </div>
       </section>

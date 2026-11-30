@@ -3,7 +3,7 @@
  * Les droits restent stockés par personne ; le modèle d'une catégorie ne sert qu'à les poser en une fois.
  */
 import { displayCategory, HUB_CATEGORIES, type HubCategory } from "./categories";
-import { ACCESS_LEVELS, HUB_MODULES, noRights, type AccessLevel, type ModuleId, type Rights } from "./modules";
+import { HUB_MODULES, levelsFor, noRights, type AccessLevel, type ModuleId, type Rights } from "./modules";
 
 type Member = { id: string; identifier: string; displayName: string; role: string; category?: HubCategory; rights: Partial<Rights> };
 
@@ -24,7 +24,7 @@ export function mostFrequentRights(users: readonly Member[], category: HubCatego
   for (const m of HUB_MODULES) {
     let best: AccessLevel = "none";
     let bestN = -1;
-    for (const lv of ACCESS_LEVELS) {
+    for (const lv of levelsFor(m.id)) {
       const n = members.filter((u) => (u.rights[m.id] ?? "none") === lv).length;
       if (n > bestN) {
         best = lv;
