@@ -4,7 +4,7 @@
 import { audit } from "../hub/audit";
 import { listUsers, type HubUser } from "../hub/users";
 import { dataPath, readJson, withLock, writeJson } from "../content/storage";
-import { emptyData } from "./model";
+import { emptyData, sansSupprimes } from "./model";
 import type { Acteur, Noms, SuiviData } from "./types";
 
 export const dataFile = () => dataPath("espace-bureau.json");
@@ -14,8 +14,14 @@ export function normalize(v: Partial<SuiviData> | null): SuiviData {
   return { version: 1, dossiers: v?.dossiers ?? [], listes: { ...base.listes, ...(v?.listes ?? {}) } };
 }
 
-export async function readData(): Promise<SuiviData> {
+/** Fichier complet, corbeille comprise : réservé aux écritures et à la vue administrateur de la corbeille. */
+export async function readTout(): Promise<SuiviData> {
   return normalize(await readJson<Partial<SuiviData> | null>(dataFile(), null));
+}
+
+/** Vue des membres : sans les dossiers supprimés. Toute lecture ordinaire passe par ici. */
+export async function readData(): Promise<SuiviData> {
+  return sansSupprimes(await readTout());
 }
 
 export type AuditInput = { action: string; cible?: string; detail?: string };
@@ -27,7 +33,7 @@ export async function mutate<T>(
   ip?: string,
 ): Promise<T> {
   const { result, lignes } = await withLock(dataFile(), async () => {
-    const data = await readData();
+    const data = await readTout();
     const r = fn(data);
     await writeJson(dataFile(), data);
     return { result: r.result, lignes: r.audit };

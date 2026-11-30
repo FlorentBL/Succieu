@@ -151,10 +151,47 @@ export function creerDossier(data: SuiviData, input: DossierInput, noms: Noms, n
   return d;
 }
 
-export function trouverDossier(data: SuiviData, id: string): Dossier {
+export const estSupprime = (d: Pick<Dossier, "supprimeLe">): boolean => Boolean(d.supprimeLe);
+
+/** Retrouve un dossier ; un dossier supprimé est introuvable (404), sauf `{ supprime: true }` (corbeille, administrateurs). */
+export function trouverDossier(data: SuiviData, id: string, options: { supprime?: boolean } = {}): Dossier {
   const d = data.dossiers.find((x) => x.id === id);
-  if (!d) throw new AppError("not_found", "Dossier introuvable.");
+  if (!d || (estSupprime(d) && !options.supprime)) throw new AppError("not_found", "Dossier introuvable.");
   return d;
+}
+
+/** Données sans les dossiers supprimés : ce que voient les membres (listes, exports, compteurs, recherche…). */
+export function sansSupprimes(data: SuiviData): SuiviData {
+  return data.dossiers.some(estSupprime) ? { ...data, dossiers: data.dossiers.filter((d) => !estSupprime(d)) } : data;
+}
+
+/** Marque le dossier supprimé (réversible) : révision, historique. */
+export function supprimerDossier(data: SuiviData, id: string, auteur: Acteur, now = new Date()): Dossier {
+  const d = trouverDossier(data, id);
+  d.supprimeLe = now.toISOString();
+  d.supprimePar = auteur.nom;
+  d.supprimeParId = auteur.id;
+  d.modifieLe = d.supprimeLe;
+  d.revision += 1;
+  d.nouvelles.push({ id: newId("n"), date: d.supprimeLe, auteur: auteur.nom, auteurId: auteur.id, texte: "Dossier supprimé (placé dans la corbeille)." });
+  return d;
+}
+
+export function restaurerDossier(data: SuiviData, id: string, auteur: Acteur, now = new Date()): Dossier {
+  const d = trouverDossier(data, id, { supprime: true });
+  if (!estSupprime(d)) throw new AppError("invalid_transition", "Ce dossier n'est pas dans la corbeille.");
+  delete d.supprimeLe;
+  delete d.supprimePar;
+  delete d.supprimeParId;
+  d.modifieLe = now.toISOString();
+  d.revision += 1;
+  d.nouvelles.push({ id: newId("n"), date: d.modifieLe, auteur: auteur.nom, auteurId: auteur.id, texte: "Dossier restauré depuis la corbeille." });
+  return d;
+}
+
+/** Dossiers de la corbeille, du plus récemment supprimé au plus ancien. */
+export function corbeille(data: SuiviData): Dossier[] {
+  return data.dossiers.filter(estSupprime).sort((a, b) => (b.supprimeLe ?? "").localeCompare(a.supprimeLe ?? ""));
 }
 
 /** Modifie un dossier. `revision` (optionnelle) protège contre l'écrasement d'une modification faite entre-temps. */

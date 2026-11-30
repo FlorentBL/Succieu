@@ -7,8 +7,10 @@ import { AppError } from "../content/errors";
 import { echeanceAffichage, enRetard, niveauPriorite, nomsReferents, ordreDuJour, referentsAffichage } from "./affichage";
 import { exporterXlsx } from "./export";
 import { importerSuivi, rapprocher, type AncienBureau } from "./import";
-import { ajouterNouvelle, basculerBureau, clore, creerDossier, emptyData, filtrerDossiers, modifierDossier, normalizeEcheance, rouvrir } from "./model";
-import { auditLecture, lireNoms, mutate, readData } from "./store";
+import { ajouterNouvelle, basculerBureau, clore, corbeille, creerDossier, emptyData, filtrerDossiers, modifierDossier, normalizeEcheance, restaurerDossier, rouvrir, supprimerDossier, trouverDossier } from "./model";
+import { auditLecture, lireNoms, mutate, readData, readTout } from "./store";
+import { checkAdmin, checkModule } from "../hub/access";
+import type { HubUser } from "../hub/users";
 import { avancementDe, colonneDe, regrouper } from "./tableau";
 import type { Acteur, Noms } from "./types";
 
@@ -225,4 +227,89 @@ test("affichage : échéance (date → « Pour le », libellé → « Échéance
   assert.deepEqual(referentsAffichage({ referents: ["a"] }, noms), { label: "Référent", texte: "Alice Démo" });
   assert.deepEqual(referentsAffichage({ referents: [], anciensReferents: ["Zoé Ancienne"] }, noms), { label: "Référent", texte: "Zoé Ancienne (sans compte)" });
   assert.equal(referentsAffichage({ referents: [] }, noms), null);
+});
+
+// ---------- Corbeille (suppression réversible) ----------
+
+const BRUNO: Acteur = { id: "u2", nom: "Bruno Exemple", identifier: "bruno" };
+const fauxUser = (role: "admin" | "membre", niveau?: "read" | "write"): HubUser =>
+  ({ id: "x", identifier: "x", displayName: "X", role, active: true, rights: niveau ? { "espace-bureau": niveau } : {} }) as unknown as HubUser;
+
+test("corbeille : suppression marquée (pas effacée), révision, historique", () => {
+  const data = base();
+  const d = creerDossier(data, { titre: "Créé par erreur", aVoirEnBureau: true, priorite: "P1" }, NOMS, NOW);
+  const rev = d.revision;
+  supprimerDossier(data, d.id, BRUNO, new Date("2026-11-21T10:00:00Z"));
+  assert.equal(data.dossiers.length, 1); // toujours dans le fichier
+  assert.equal(d.supprimeLe, "2026-11-21T10:00:00.000Z");
+  assert.equal(d.supprimePar, "Bruno Exemple");
+  assert.equal(d.revision, rev + 1);
+  assert.match(d.nouvelles.at(-1)!.texte, /supprimé/);
+  assert.equal(code(() => supprimerDossier(data, d.id, BRUNO)), "not_found"); // déjà supprimé
+});
+
+test("corbeille : dossier supprimé introuvable et toute écriture refusée", () => {
+  const data = base();
+  const d = creerDossier(data, { titre: "A" }, NOMS, NOW);
+  supprimerDossier(data, d.id, ALICE);
+  assert.equal(code(() => trouverDossier(data, d.id)), "not_found");
+  assert.equal(code(() => modifierDossier(data, d.id, { titre: "B" }, undefined, NOMS)), "not_found");
+  assert.equal(code(() => ajouterNouvelle(data, d.id, "x", ALICE)), "not_found");
+  assert.equal(code(() => clore(data, d.id, {}, ALICE)), "not_found");
+  assert.equal(code(() => rouvrir(data, d.id, ALICE)), "not_found");
+  assert.equal(code(() => basculerBureau(data, d.id, true)), "not_found");
+  assert.equal(code(() => restaurerDossier(data, "inconnu", ALICE)), "not_found");
+});
+
+test("corbeille : absent de toutes les vues des membres, présent pour la corbeille, restauration", async () => {
+  const garde = await mutate(ALICE, (data) => ({ result: creerDossier(data, { titre: "Je reste", priorite: "P1", aVoirEnBureau: true }, NOMS), audit: [] }));
+  const perdu = await mutate(ALICE, (data) => ({ result: creerDossier(data, { titre: "Erreur", priorite: "P1", aVoirEnBureau: true, referents: ["u1"] }, NOMS), audit: [] }));
+  await mutate(BRUNO, (data) => ({ result: supprimerDossier(data, perdu.id, BRUNO), audit: [{ action: "dossier_supprime", cible: perdu.id, detail: perdu.titre }] }));
+
+  const vue = await readData();
+  assert.deepEqual(vue.dossiers.map((d) => d.id), [garde.id]);
+  assert.deepEqual(filtrerDossiers(vue, { statut: "tous" }, NOMS).map((d) => d.titre), ["Je reste"]);
+  assert.equal(filtrerDossiers(vue, { statut: "tous", referent: "u1" }, NOMS).length, 0); // compteur du hub
+  assert.equal(filtrerDossiers(vue, { statut: "tous", q: "erreur" }, NOMS).length, 0); // recherche
+  assert.deepEqual(ordreDuJour(vue.dossiers).map((d) => d.titre), ["Je reste"]);
+  const xlsx = exporterXlsx(vue, NOMS).toString("latin1");
+  assert.ok(!xlsx.includes("Erreur"));
+  assert.equal(regrouper(vue.dossiers as never)["À trier"].length, 1);
+
+  const tout = await readTout();
+  assert.deepEqual(corbeille(tout).map((d) => d.id), [perdu.id]);
+
+  await mutate(ALICE, (data) => ({ result: restaurerDossier(data, perdu.id, ALICE), audit: [{ action: "dossier_restaure", cible: perdu.id, detail: perdu.titre }] }));
+  const apres = await readData();
+  assert.equal(apres.dossiers.length, 2);
+  const r = trouverDossier(apres, perdu.id);
+  assert.equal(r.supprimeLe, undefined);
+  assert.equal(r.supprimePar, undefined);
+  assert.match(r.nouvelles.at(-1)!.texte, /restauré/);
+  assert.equal(code(() => restaurerDossier(apres, perdu.id, ALICE)), "invalid_transition"); // pas dans la corbeille
+
+  const lignes = (await fs.readFile(path.join(dir, "hub-audit.jsonl"), "utf8")).trim().split("\n").map((l) => JSON.parse(l));
+  assert.deepEqual(lignes.map((l) => l.action), ["bureau.dossier_supprime", "bureau.dossier_restaure"]);
+});
+
+test("corbeille : une écriture sur le fichier complet conserve les dossiers supprimés", async () => {
+  const a = await mutate(ALICE, (data) => ({ result: creerDossier(data, { titre: "Supprimé" }, NOMS), audit: [] }));
+  await mutate(ALICE, (data) => ({ result: supprimerDossier(data, a.id, ALICE), audit: [] }));
+  await mutate(ALICE, (data) => ({ result: creerDossier(data, { titre: "Autre" }, NOMS), audit: [] }));
+  assert.equal(corbeille(await readTout()).length, 1);
+});
+
+test("corbeille : droits (suppression = write, corbeille et restauration = administrateur)", () => {
+  assert.equal(code(() => checkModule(fauxUser("membre", "read"), "espace-bureau", "write")), "forbidden");
+  assert.equal(code(() => checkModule(fauxUser("membre", "write"), "espace-bureau", "write")), "ok");
+  assert.equal(code(() => checkAdmin(fauxUser("membre", "write"))), "forbidden");
+  assert.equal(code(() => checkAdmin(fauxUser("admin"))), "ok");
+});
+
+test("corbeille : un ancien fichier sans champ de suppression reste lu tel quel", async () => {
+  const ancien = emptyData();
+  creerDossier(ancien, { titre: "Ancien" }, NOMS, NOW);
+  await fs.writeFile(path.join(dir, "espace-bureau.json"), JSON.stringify(ancien));
+  assert.equal((await readData()).dossiers.length, 1);
+  assert.equal(corbeille(await readTout()).length, 0);
 });

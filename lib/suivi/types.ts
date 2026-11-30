@@ -33,6 +33,10 @@ export type Dossier = {
   importKey?: string;
   /** Référents de l'ancienne appli (suivi.succieu.fr) sans compte rapproché lors de l'import : noms conservés pour mémoire. */
   anciensReferents?: string[];
+  /** Suppression réversible (corbeille) : absent = dossier normal. Seuls les administrateurs voient et restaurent. */
+  supprimeLe?: string;
+  supprimePar?: string; // nom affiché de l'auteur
+  supprimeParId?: string;
 };
 
 export type Listes = {
