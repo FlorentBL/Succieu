@@ -18,7 +18,7 @@ if (!source) {
 }
 
 const { importerSuivi, formaterRapport } = await import("../lib/suivi/import.ts");
-const { dataFile, readData } = await import("../lib/suivi/store.ts");
+const { dataFile, readTout } = await import("../lib/suivi/store.ts");
 const { listUsers } = await import("../lib/hub/users.ts");
 const { withLock, writeJson } = await import("../lib/content/storage.ts");
 const { audit } = await import("../lib/hub/audit.ts");
@@ -29,7 +29,7 @@ const table = mapFile ? await lire(mapFile) : {};
 const comptes = (await listUsers()).filter((u) => u.active).map((u) => ({ id: u.id, identifier: u.identifier, displayName: u.displayName }));
 
 const rapport = await withLock(dataFile(), async () => {
-  const { data, rapport } = importerSuivi(ancien, comptes, await readData(), table);
+  const { data, rapport } = importerSuivi(ancien, comptes, await readTout(), table);
   if (!dry) await writeJson(dataFile(), data);
   return rapport;
 });

@@ -7,13 +7,14 @@ const BASE = "/espace-bureau/bureau";
 
 /** Coquille du module « Espace Bureau » : garde du module, bandeau, sous-navigation. */
 export default async function SuiviLayout({ children }: { children: React.ReactNode }) {
-  const { level } = await requireModulePage("espace-bureau");
+  const { level, user } = await requireModulePage("espace-bureau");
   const onglets: Onglet[] = [
     { href: BASE, label: "Dossiers", aussi: [`${BASE}/tous`] },
     { href: `${BASE}/tableau`, label: "Tableau" },
     { href: `${BASE}/reunion`, label: "Réunion" },
     { href: `${BASE}/termines`, label: "Terminés" },
     ...(level === "write" ? [{ href: `${BASE}/nouveau`, label: "Nouveau dossier" }] : []),
+    ...(user.role === "admin" ? [{ href: `${BASE}/corbeille`, label: "Corbeille" }] : []),
   ];
   return (
     <>

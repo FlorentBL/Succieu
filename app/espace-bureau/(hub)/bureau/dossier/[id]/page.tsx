@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SupprimerDossier } from "@/components/suivi/SupprimerDossier";
 import { DossierActions } from "@/components/suivi/DossierActions";
 import { btnGhost, Pastille } from "@/components/suivi/ui";
 import { requireModulePage } from "@/lib/hub/page-guards";
@@ -72,6 +73,7 @@ export default async function DetailDossier({ params }: { params: Promise<{ id: 
           ))}
         </ul>
       )}
+      {level === "write" ? <SupprimerDossier id={d.id} titre={d.titre} /> : null}
     </>
   );
 }

@@ -13,6 +13,8 @@
 
 **Droits** : rôle `admin` (tout en écriture, administration des comptes, modération) ou `membre` avec un niveau par module : `none` (invisible), `read`, `write`, plus `detail` pour le seul module `salle-des-fetes` (ordre `none < read < detail < write`, voir « Module Salle des fêtes »). Les mots de passe sont attribués par l'administrateur (généré `xxxx-xxxx-xxxx` ou saisi, affiché une seule fois) et ne peuvent pas être changés par la personne ; ils sont les mêmes sur le hub et sur le drive quand la synchro est active (voir « Synchronisation des comptes avec le drive ») ; le dernier administrateur actif ne peut être ni désactivé ni rétrogradé. **Variables** : voir la section suivante. **Premier administrateur** : `scripts/hub-create-admin.mjs`. **Migration** depuis les anciennes applications : `scripts/hub-migrate.mjs` (`--dry-run` par défaut, `--apply` explicite : comptes depuis une liste hors dépôt + fiche imprimable 0600, import du suivi, import de la salle des fêtes ; idempotent). **Déploiement et retour arrière** : `docs/deploiement-hub.md` ; redirections `deploy/nginx/`.
 
+Corbeille des dossiers en navigateur : `PLAYWRIGHT_CORE=<chemin playwright-core> node scripts/e2e-corbeille.mjs` (après `next build`, DATA_DIR temporaire, comptes et dossiers fictifs ; API par niveau, puis 1280 et 390 px : un membre supprime, ne voit pas la corbeille, l'administrateur restaure).
+
 Droits de la salle des fêtes en navigateur : `PLAYWRIGHT_CORE=<chemin playwright-core> node scripts/e2e-salle-droits.mjs` (après `next build`, DATA_DIR temporaire, comptes et réservations fictifs ; routes × niveaux, puis planning en 1280 et 390 px pour Occupation, Détail et Écriture).
 
 Tests : `npm test` (dont `lib/hub/parcours.test.ts` : admin crée un compte avec mot de passe attribué, connexion directe, droits par module, reset, migration ; `lib/hub/drive-sync.test.ts` : synchro drive contre un faux serveur local) et `node scripts/e2e-hub.mjs` (mêmes parcours sur les vraies routes HTTP après `next build`).
@@ -203,7 +205,7 @@ Porte l'application de réservation de `sdf.succieu.fr` dans le hub (module `sal
 
 ## Module « Espace Bureau » : suivi des dossiers (`/espace-bureau/bureau`)
 
-Port de l'application de suivi de suivi.succieu.fr (module id `espace-bureau`, tuile « Espace Bureau »). Droits : **lecture** = consulter (liste, fiche, tableau, réunion, export) ; **écriture** = créer, modifier, ajouter une nouvelle, clore/rouvrir, « à voir en bureau », changer d'étape. Aucune connexion propre : la session du hub suffit. Les anciens codes par élu et la liste `elus[]` n'existent plus.
+Port de l'application de suivi de suivi.succieu.fr (module id `espace-bureau`, tuile « Espace Bureau »). Droits : **lecture** = consulter (liste, fiche, tableau, réunion, export) ; **écriture** = créer, modifier, ajouter une nouvelle, clore/rouvrir, « à voir en bureau », changer d'étape, supprimer un dossier (corbeille, voir plus bas). Aucune connexion propre : la session du hub suffit. Les anciens codes par élu et la liste `elus[]` n'existent plus.
 
 **Données** : `DATA_DIR/espace-bureau.json` (`{ version: 1, dossiers[], listes{commissions, decisionsAttendues, blocages} }`), écriture atomique sous verrou (`lib/content/storage.ts`). Ne pas confondre avec `DATA_DIR/bureau.json` (liste de prénoms de l'espace bureau historique, inchangée). Le fichier de production n'entre jamais dans le dépôt.
 
@@ -220,6 +222,7 @@ Port de l'application de suivi de suivi.succieu.fr (module id `espace-bureau`, t
 | `…/bureau/nouveau` | Nouveau dossier (écriture) |
 | `…/bureau/reunion` | Ordre du jour (à voir en bureau + urgents), impression A4 |
 | `…/bureau/termines` | Terminés et abandonnés (ouvrir pour rouvrir) |
+| `…/bureau/corbeille` | Corbeille (onglet visible des seuls administrateurs ; les autres sont renvoyés à la liste) : dossiers supprimés (titre, date, auteur) et bouton « Restaurer » |
 
 « Télécharger en Excel » (`/api/espace-bureau/export`) est dans la sous-navigation. Le lien « Documents ↗ » de l'ancienne appli n'est pas repris : le module Documents (volet 7) le remplace. La tuile d'accueil affiche « N dossiers dont vous êtes référent » (`lib/hub/summaries.ts`).
 
@@ -231,10 +234,16 @@ Port de l'application de suivi de suivi.succieu.fr (module id `espace-bureau`, t
 | `POST /dossiers` | écriture | Créer (référents = ids de comptes existants) |
 | `GET /dossiers/<id>` · `PATCH /dossiers/<id>` | lecture · écriture | Lire · modifier (`revision` facultative ⇒ 409) |
 | `POST /dossiers/<id>/clore` `{abandon?, texte?}` · `/rouvrir` · `/nouvelles` `{texte}` · `/bureau` `{valeur?}` | écriture | Actions ; l'auteur des nouvelles est le compte connecté |
+| `POST /dossiers/<id>/supprimer` | écriture | Supprime le dossier (réversible, voir « Suppression et corbeille ») |
+| `GET /corbeille` · `POST /dossiers/<id>/restaurer` | **administrateur** (rôle `admin` du hub ; 403 sinon) | Lister la corbeille · restaurer un dossier |
 | `GET /export` | lecture | Classeur .xlsx (A faire / Terminés / Listes, nouvelles incluses) |
 | `GET/POST/PATCH/DELETE /listes` | lecture / écriture | Commissions, décisions attendues, blocages (renommer propage ; supprimer refusé si utilisé). Pas d'écran : API seulement, comme avant |
 
-**Journal d'audit** : celui du hub (`hub-audit.jsonl`), actions `bureau.dossier_cree`, `bureau.dossier_modifie` (champs modifiés), `bureau.dossier_clos`, `bureau.dossier_abandonne`, `bureau.dossier_rouvert`, `bureau.nouvelle_ajoutee`, `bureau.bureau_bascule`, `bureau.liste_*`, `bureau.export_xlsx`, `bureau.import` ; acteur = identifiant du compte. Pas de contenu de nouvelle dans le journal.
+**Journal d'audit** : celui du hub (`hub-audit.jsonl`), actions `bureau.dossier_cree`, `bureau.dossier_modifie` (champs modifiés), `bureau.dossier_clos`, `bureau.dossier_abandonne`, `bureau.dossier_rouvert`, `bureau.dossier_supprime`, `bureau.dossier_restaure`, `bureau.nouvelle_ajoutee`, `bureau.bureau_bascule`, `bureau.liste_*`, `bureau.export_xlsx`, `bureau.import` ; acteur = identifiant du compte. Pas de contenu de nouvelle dans le journal.
+
+**Suppression et corbeille** (30/11/2026, non déployé). Sur la fiche, le lien discret « Supprimer ce dossier » (bas de page, droit écriture) ouvre une confirmation qui rappelle le titre : « Le dossier sera retiré de toutes les listes. Seul un administrateur pourra le restaurer. » Le dossier n'est **pas effacé** de `espace-bureau.json` : il reçoit `supprimeLe`, `supprimePar`, `supprimeParId`, sa révision augmente et l'historique reçoit « Dossier supprimé ». Les dossiers sans ces champs (tous les anciens) restent valides, sans migration. Pour les non-administrateurs un dossier supprimé n'existe plus : `readData()` (store.ts) le retire, donc listes, tableau, réunion, « À voir en bureau », recherche, export xlsx, compteurs et tuile du hub (`lib/hub/summaries.ts`) l'ignorent, la fiche et l'API répondent 404 et toute écriture (`trouverDossier`) est refusée en 404. Seules les écritures (`mutate`) et la corbeille lisent le fichier complet (`readTout()`). Corbeille : `/espace-bureau/bureau/corbeille` et `GET /api/espace-bureau/corbeille`, réservées aux administrateurs. Pas de suppression définitive dans l'interface.
+
+**Restaurer un dossier** : en tant qu'administrateur, onglet « Corbeille » → « Restaurer » (ou `POST /api/espace-bureau/dossiers/<id>/restaurer`) ; les champs de suppression sont retirés, la révision augmente, l'historique reçoit « Dossier restauré ». Dernier recours (sans interface) : retirer à la main `supprimeLe`, `supprimePar` et `supprimeParId` du dossier dans `espace-bureau.json`, serveur arrêté ou sous sauvegarde. Le script d'import (`scripts/import-suivi-bureau.mjs`) lit le fichier complet pour ne pas perdre la corbeille.
 
 **Code** : `lib/suivi/` (modèle pur `model.ts`, `tableau.ts`, `affichage.ts`, `store.ts`, `export.ts`, `xlsx.ts` écriture seule, `import.ts`, tests `suivi.test.ts`) ; composants `components/suivi/` (jetons du site, `PageHero` slim, `PageShell`, champs de `components/bureau/fields.tsx`).
 
