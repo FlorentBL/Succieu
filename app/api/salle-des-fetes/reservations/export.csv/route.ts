@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server";
 import { handle } from "@/lib/auth/http";
 import { makeCsv } from "@/lib/salle-des-fetes/logic";
-import { queryFrom, reader } from "@/lib/salle-des-fetes/api";
+import { queryFrom, viewer } from "@/lib/salle-des-fetes/api";
 import { listReservations } from "@/lib/salle-des-fetes/store";
 
 export const dynamic = "force-dynamic";
 
-/** Mêmes filtres que la liste ; sans coordonnées ni paiements en lecture seule. */
+/** Mêmes filtres que la liste ; réservé aux niveaux « Détail » et « Écriture ». */
 export const GET = handle(async (req) => {
-  const { canWrite } = await reader();
-  const items = await listReservations(queryFrom(req), canWrite);
+  await viewer("export.csv");
+  const items = await listReservations(queryFrom(req), true);
   return new NextResponse(makeCsv(items), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

@@ -93,19 +93,22 @@ function throwConflicts(conflicts: ReturnType<typeof findConflicts>, fallback?: 
 
 /* ───────────── Lecture ───────────── */
 
-export async function listReservations(query: Query, canWrite: boolean): Promise<(Reservation | ReservationLite)[]> {
+/** `full` : niveaux « detail » et « write » (tout) ; sinon « Occupation » (objet, dates, salles). */
+export async function listReservations(query: Query, full: true): Promise<Reservation[]>;
+export async function listReservations(query: Query, full: boolean): Promise<(Reservation | ReservationLite)[]>;
+export async function listReservations(query: Query, full: boolean): Promise<(Reservation | ReservationLite)[]> {
   const { reservations } = await readDb();
-  return filterReservations(reservations, query, { fullSearch: canWrite }).map((r) => project(r, canWrite));
+  return filterReservations(reservations, query, { fullSearch: full }).map((r) => project(r, full));
 }
 
-export async function getReservation(id: string, canWrite: boolean): Promise<Reservation | ReservationLite> {
+export async function getReservation(id: string, full: boolean): Promise<Reservation | ReservationLite> {
   const r = (await readDb()).reservations.find((x) => x.id === id);
   if (!r) throw notFound();
-  return project(r, canWrite);
+  return project(r, full);
 }
 
-export async function getDashboard(canWrite: boolean): Promise<Dashboard> {
-  return buildDashboard((await readDb()).reservations, todayParis(), canWrite);
+export async function getDashboard(full: boolean): Promise<Dashboard> {
+  return buildDashboard((await readDb()).reservations, todayParis(), full);
 }
 
 /** Toutes les réservations (usage interne : projection publique future, résumé de tuile). */

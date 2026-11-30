@@ -3,7 +3,7 @@ import { assertSameOrigin } from "../auth/origin";
 import { checkAdmin, checkModerator, checkModule, checkUser } from "./access";
 import { HUB_COOKIE, resolveHubUser } from "./session";
 import type { HubUser } from "./users";
-import type { ModuleId } from "./modules";
+import type { AccessLevel, ModuleId } from "./modules";
 
 async function current(): Promise<HubUser | null> {
   const jar = await cookies();
@@ -25,7 +25,7 @@ export async function requireModerator(): Promise<HubUser> {
 }
 
 /** Les écritures (`write`) exigent aussi l'origine : passer `req`. */
-export async function requireModule(module: ModuleId, level: "read" | "write", req?: Request): Promise<HubUser> {
+export async function requireModule(module: ModuleId, level: Exclude<AccessLevel, "none">, req?: Request): Promise<HubUser> {
   if (level === "write" && req) assertSameOrigin(req);
   return checkModule(await current(), module, level);
 }

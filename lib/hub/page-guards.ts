@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { HUB_COOKIE, resolveHubUser } from "./session";
 import { allowedModules } from "./access";
 import { hasAccess, isModerator, type HubUser } from "./users";
-import { HUB_MODULES, type ModuleId } from "./modules";
+import { HUB_MODULES, type AccessLevel, type ModuleId } from "./modules";
 
 export { allowedModules };
 
@@ -27,11 +27,12 @@ export async function requireHubPageUser(): Promise<HubUser> {
  * Renvoie l'utilisateur et son niveau (`read` ou `write`) ; 404 si le module est inconnu,
  * retour à l'accueil du hub s'il n'est pas autorisé.
  */
-export async function requireModulePage(id: ModuleId): Promise<{ user: HubUser; level: "read" | "write" }> {
+export async function requireModulePage(id: ModuleId): Promise<{ user: HubUser; level: Exclude<AccessLevel, "none"> }> {
   if (!HUB_MODULES.some((m) => m.id === id)) notFound();
   const user = await requireHubPageUser();
   if (!hasAccess(user, id, "read")) redirect("/espace-bureau");
-  return { user, level: hasAccess(user, id, "write") ? "write" : "read" };
+  const level = (["write", "detail"] as const).find((l) => hasAccess(user, id, l)) ?? "read";
+  return { user, level };
 }
 
 /** Pages de modération des saisies : administrateurs et personnes autorisées (les autres retournent à l'accueil). */

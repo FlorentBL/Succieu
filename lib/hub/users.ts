@@ -5,7 +5,10 @@ import { hashPassword } from "../auth/password";
 import { audit } from "./audit";
 import { HUB_CATEGORIES, isHubCategory, type HubCategory } from "./categories";
 import {
-  ACCESS_LEVELS,
+  ACCESS_RANK,
+  MODULE_IDS,
+  DETAIL_MODULES,
+  levelsFor,
   allWrite,
   isModuleId,
   noRights,
@@ -123,16 +126,20 @@ export function parseModerator(v: unknown): boolean | undefined {
 }
 
 export function effectiveRights(u: Pick<HubUser, "role" | "rights">): Rights {
-  return u.role === "admin" ? allWrite() : { ...noRights(), ...u.rights };
+  if (u.role === "admin") return allWrite();
+  const r = { ...noRights(), ...u.rights };
+  // Un « detail » hors module autorisé (fichier édité à la main) ne vaut jamais plus que « read ».
+  for (const id of MODULE_IDS) if (r[id] === "detail" && !DETAIL_MODULES.includes(id)) r[id] = "read";
+  return r;
 }
 
 export function hasAccess(
   u: Pick<HubUser, "role" | "rights">,
   module: ModuleId,
-  level: "read" | "write",
+  level: Exclude<AccessLevel, "none">,
 ): boolean {
   const have = effectiveRights(u)[module];
-  return have === "write" || (have === "read" && level === "read");
+  return ACCESS_RANK[have] >= ACCESS_RANK[level];
 }
 
 /** Valide une table de droits partielle ; les modules absents valent "none". */
@@ -146,7 +153,7 @@ export function parseRights(input: unknown): Rights {
     if (!isModuleId(k)) {
       throw new AppError("validation_failed", "Droits invalides.", { fields: { rights: `Module inconnu : ${k}.` } });
     }
-    if (!ACCESS_LEVELS.includes(v as AccessLevel)) {
+    if (!levelsFor(k).includes(v as AccessLevel)) {
       throw new AppError("validation_failed", "Droits invalides.", { fields: { rights: `Niveau invalide pour ${k}.` } });
     }
     rights[k] = v as AccessLevel;

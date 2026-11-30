@@ -21,7 +21,7 @@ export function checkModerator(user: HubUser | null): HubUser {
   return u;
 }
 
-export function checkModule(user: HubUser | null, module: ModuleId, level: "read" | "write"): HubUser {
+export function checkModule(user: HubUser | null, module: ModuleId, level: Exclude<AccessLevel, "none">): HubUser {
   const u = checkUser(user);
   if (!hasAccess(u, module, level)) throw new AppError("forbidden", "Droits insuffisants pour ce module.");
   return u;

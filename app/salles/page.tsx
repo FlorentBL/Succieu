@@ -7,7 +7,7 @@ import { PageHero } from "@/components/ui/PageHero";
 export const metadata: Metadata = {
   title: "Salles communales",
   description:
-    "Salle des fêtes de Succieu : capacités, tarifs de location, caution. La commune dispose également de la salle Bon Accueil.",
+    "Salle des fêtes de Succieu : capacités, tarifs de location, caution. La salle Bon Accueil est réservée aux associations et ne se loue pas. Pour tout renseignement, adressez-vous à la mairie.",
 };
 
 const tarifs = [
@@ -137,8 +137,9 @@ export default function SallesPage() {
 
           <Section id="bon-accueil" title="Salle Bon Accueil">
             <p className="text-ink-muted">
-              La commune dispose également de la salle Bon Accueil. Pour tout
-              renseignement, adressez-vous à la mairie (
+              La salle Bon Accueil est réservée aux associations : elle ne se
+              loue pas comme la salle des fêtes. Pour tout renseignement,
+              adressez-vous à la mairie (
               <Link href="/contact" className="font-medium text-sage-dark underline">
                 page Contact
               </Link>

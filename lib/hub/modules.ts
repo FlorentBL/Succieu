@@ -38,8 +38,19 @@ export type ModuleIcon = HubModule["icon"];
 export type ModuleId = (typeof HUB_MODULES)[number]["id"];
 export const MODULE_IDS: readonly ModuleId[] = HUB_MODULES.map((m) => m.id);
 
-export type AccessLevel = "none" | "read" | "write";
-export const ACCESS_LEVELS: readonly AccessLevel[] = ["none", "read", "write"];
+/**
+ * Niveaux de droit, du plus faible au plus fort : none < read < detail < write.
+ * « detail » (lecture complète, sans écriture) n'existe que pour les modules de DETAIL_MODULES.
+ */
+export type AccessLevel = "none" | "read" | "detail" | "write";
+export const ACCESS_LEVELS: readonly AccessLevel[] = ["none", "read", "detail", "write"];
+export const ACCESS_RANK: Record<AccessLevel, number> = { none: 0, read: 1, detail: 2, write: 3 };
+export const DETAIL_MODULES: readonly ModuleId[] = ["salle-des-fetes"];
+
+/** Niveaux acceptés pour un module donné (« detail » seulement pour DETAIL_MODULES). */
+export function levelsFor(module: ModuleId): readonly AccessLevel[] {
+  return DETAIL_MODULES.includes(module) ? ACCESS_LEVELS : ACCESS_LEVELS.filter((l) => l !== "detail");
+}
 export type Rights = Record<ModuleId, AccessLevel>;
 
 export function isModuleId(v: unknown): v is ModuleId {
