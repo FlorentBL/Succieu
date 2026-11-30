@@ -95,7 +95,7 @@ try {
 if (ancienSuivi) {
   try {
     const { importerSuivi, formaterRapport } = await imp("lib/suivi/import.ts");
-    const { dataFile, readData } = await imp("lib/suivi/store.ts");
+    const { dataFile, readTout } = await imp("lib/suivi/store.ts");
     const { withLock, writeJson } = await imp("lib/content/storage.ts");
     const reels = (await listUsers()).filter((u) => u.active).map((u) => ({ id: u.id, identifier: u.identifier, displayName: u.displayName }));
     // En simulation, les comptes non encore créés sont rapprochables comme s'ils existaient.
@@ -103,7 +103,7 @@ if (ancienSuivi) {
       ? reels
       : [...reels, ...specs.filter((s) => !reels.some((u) => u.identifier === s.identifier)).map((s) => ({ id: `simule-${s.identifier}`, identifier: s.identifier, displayName: s.displayName }))];
     const rapport = await withLock(dataFile(), async () => {
-      const { data, rapport } = importerSuivi(ancienSuivi, comptes, await readData(), table);
+      const { data, rapport } = importerSuivi(ancienSuivi, comptes, await readTout(), table);
       if (apply) await writeJson(dataFile(), data);
       return rapport;
     });
