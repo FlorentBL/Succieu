@@ -17,11 +17,11 @@ export async function reader(): Promise<{ user: HubUser; full: boolean }> {
 }
 
 /** Lecture complète (détail d'une réservation, journal, tableau de bord, exports) : « detail » ou « write ». */
-export async function viewer(route: Extract<SalleRoute, "get" | "audit" | "dashboard" | "export.csv" | "export.ics">): Promise<HubUser> {
+export async function viewer(route: Extract<SalleRoute, "get" | "audit" | "dashboard" | "export.csv" | "export.ics" | "edl.get" | "edl.photo.get">): Promise<HubUser> {
   return requireModule(MODULE, ROUTE_LEVEL[route]);
 }
 
-export async function writer(req: Request, route: Extract<SalleRoute, "create" | "update" | "cancel" | "status" | "restore">): Promise<HubUser> {
+export async function writer(req: Request, route: Extract<SalleRoute, "create" | "update" | "cancel" | "status" | "restore" | "edl.save" | "edl.sign" | "edl.reopen" | "edl.photo.add" | "edl.photo.delete">): Promise<HubUser> {
   assertSameOrigin(req);
   return requireModule(MODULE, ROUTE_LEVEL[route], req);
 }

@@ -51,11 +51,16 @@ export type ConflictItem = Pick<
 export type AuditEvent = {
   id: string;
   reservationId: string;
-  action: "creation" | "modification" | "changement_statut" | "suppression" | "restauration" | "import";
+  action:
+    | "creation" | "modification" | "changement_statut" | "suppression" | "restauration" | "import"
+    | "edl_modification" | "edl_signature" | "edl_reouverture" | "edl_photo_ajout" | "edl_photo_suppression";
   actor: string;
   at: string;
   before: Reservation | null;
   after: Reservation | null;
+  /** État des lieux : passage concerné et précision (jamais d'image ni de contenu de signature). */
+  passage?: "entree" | "sortie";
+  detail?: string;
 };
 
 export type Dashboard = {

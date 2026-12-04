@@ -5,7 +5,8 @@ import { Button, Notice, TextField, focusRing } from "@/components/bureau/fields
 import { ApiError, call } from "@/components/bureau/api";
 import { addDays, roomLabel, todayParis } from "@/lib/salle-des-fetes/logic";
 import type { AuditEvent, ConflictItem, Reservation, Room } from "@/lib/salle-des-fetes/types";
-import { AUDIT_LABEL, fullRange } from "./format";
+import { auditLabel, fullRange } from "./format";
+import { EdlButton } from "./EdlDialog";
 import { Modal, ModalHeader } from "./Modal";
 
 type Form = {
@@ -115,6 +116,7 @@ export function ReservationForm({ reservation, audit, onClose, onSaved, onHistor
   return (
     <Modal labelledBy="sdf-form-title" onClose={onClose}>
       <ModalHeader id="sdf-form-title" kicker="Gestion du planning" title={editing ? "Modifier la réservation" : "Ajouter une réservation"} onClose={onClose} />
+      {editing ? <EdlButton reservation={reservation!} canWrite /> : null}
       <form onSubmit={save} noValidate>
         {error ? <Notice tone="error">{error}</Notice> : null}
         {conflicts.length ? (
@@ -215,7 +217,7 @@ export function ReservationForm({ reservation, audit, onClose, onSaved, onHistor
           <ol className="mt-2 space-y-2">
             {audit.map((e) => (
               <li key={e.id} className="rounded-xl bg-canvas px-3 py-2">
-                <strong>{AUDIT_LABEL[e.action] ?? "Modification"}</strong>
+                <strong>{auditLabel(e)}</strong>
                 <br />
                 <span className="text-ink-muted">{e.actor} · {new Date(e.at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}</span>
               </li>

@@ -196,6 +196,34 @@ Porte l'application de réservation de `sdf.succieu.fr` dans le hub (module `sal
 | `GET /api/salle-des-fetes/audit?reservationId=&limit=` | `detail` | Journal (500 max). |
 | `GET /api/salle-des-fetes/reservations/export.csv` / `export.ics` | `detail` | Mêmes filtres ; CSV `;` avec BOM, cellules commençant par `= + - @` préfixées d'une apostrophe (injection de formule) ; iCalendar journées entières. |
 
+### État des lieux entrée / sortie (décision du 04/12/2026)
+
+Fiche papier de la mairie intégrée à chaque réservation : **deux passages** (`entree` = remise des clés, `sortie` = retour). Grille et libellés dans **une seule constante**, `lib/salle-des-fetes/edl-grid.ts` (sans dépendance serveur, importée par l'écran, l'impression et les tests) : rubriques Salle, Entrée, Cuisine, Sanitaire, Local technique (lignes à clés **stables**, identifiant `<rubrique>.<ligne>`, ex. `cuisine.sols` : ne jamais renommer, seulement ajouter), 8 consignes (cases à cocher), mention « fait en 2 exemplaires ». Logique pure et testée : `lib/salle-des-fetes/edl.ts` ; stockage : `lib/salle-des-fetes/edl-store.ts` ; tests : `edl.test.ts` et `droits.test.ts`.
+
+- **Modèle** (un fichier par réservation) : `{ reservationId, entree?, sortie? }` ; passage = `{ kind, revision, lines { <id>: { proprete: bonne|mauvaise, observations } }, consignes { <clé>: true }, signatures { locataire?, commune? : { name, at, png (base64), by } }, photos [ { id, at, by, legend? } ], reopenings [ { at, by, reason } ], createdAt, updatedAt, updatedBy }`. Observations ≤ 500 caractères. Les numéro, locataire et dates de la fiche viennent de la réservation (`id`, `name`, `startDate`, `endDate`), jamais recopiés.
+- **Fichiers sur disque** (0600, dossiers 0700), **séparés de `reservations.json`** : `DATA_DIR/salle-des-fetes/edl/<idRéservation>.json` et `DATA_DIR/salle-des-fetes/edl-photos/<idPhoto>.webp`. Aucune migration : une réservation sans état des lieux n'a simplement pas de fichier ; `scripts/hub-migrate.mjs`, l'import, les exports CSV/ICS, les projections `ReservationLite` et le tableau de bord ne lisent jamais ces fichiers (test dédié). Un état des lieux appartient à une réservation existante (404 sinon).
+- **Verrouillage** : un passage signé par **les deux** parties est verrouillé (modification, signature, ajout/suppression de photo : 409 `invalid_transition`). Modifier le contenu d'un passage **partiellement signé efface les signatures** (la signature atteste le contenu) ; l'écran n'enregistre pas automatiquement dans ce cas et prévient. **Réouverture** (choix : tout compte `write`, plus simple qu'un rôle admin et tracé) : `POST …/reopen` avec `confirm: true` et un **motif** (5 à 300 caractères) ; les signatures sont effacées, le passage garde la trace dans `reopenings` et le journal (`edl_reouverture`, nom du compte, motif).
+- **Signatures à l'écran** (`SignaturePad`, pointer events, doigt ou stylet) : PNG ≤ 150 Ko, **type vérifié par la signature d'octets et l'en-tête IHDR** (50 × 20 à 1600 × 1600 px), nom du signataire (2 à 80 caractères), horodatage serveur. Jamais d'image dans le journal.
+- **Photos** : 12 par passage, `accept="image/*" capture` sur téléphone, conversion **sharp → WebP** comme `lib/content/images.ts` (`toWebp`, orientation EXIF corrigée, métadonnées dont GPS retirées, 2000 px max, 40 Mo en entrée), nom aléatoire ; servies **uniquement** par la route protégée (jamais sous `public/`, `Cache-Control: private, no-store`) et seulement si la photo appartient au passage de la réservation.
+- **Écarts** (sortie vs entrée, `lineGap`) : « Bonne → Mauvaise » (ou « mauvaise » sans état d'entrée) et nouvelle ou modifiée observation ; surlignés à l'écran et à l'impression (« ◄ écart »), avec l'état d'entrée affiché à côté de chaque ligne.
+- **Anti-écrasement** : `revision` propre au passage (0 au premier enregistrement ; absente ou périmée = 409 `stale_revision`, message et bouton « Recharger »). L'écran enregistre le brouillon automatiquement ~3 s après la dernière saisie et propose « Enregistrer » ; avertissement à la fermeture si des modifications ne sont pas enregistrées.
+- **Journal** (`audit.jsonl`, champs `passage` et `detail` en plus) : `edl_modification`, `edl_signature`, `edl_reouverture`, `edl_photo_ajout`, `edl_photo_suppression` (libellés `AUDIT_LABEL`).
+- **Impression** : page `/espace-bureau/salle-des-fetes/etat-des-lieux/<id>?passage=entree|sortie` (sans `passage` : les passages existants), A4, une page par passage (en-tête, logo, grille à cases ☒/☐, observations, consignes, signatures), photos en annexe (vignettes) ; bouton « Imprimer / PDF » ; `detail` et `write` seulement (`read` : 404).
+
+| Méthode et chemin (`/api/salle-des-fetes/reservations/<id>/edl…`) | Accès | Description |
+|---|---|---|
+| `GET …/edl` | `detail` | `{ edl }` (entrée, sortie, signatures, photos). |
+| `PUT …/edl/<entree\|sortie>` | `write` + origine | `{ revision, lines, consignes }` → `{ passage }`. |
+| `POST …/edl/<kind>/signature` | `write` + origine | `{ role: locataire\|commune, name, png, revision }`. |
+| `POST …/edl/<kind>/reopen` | `write` + origine | `{ confirm: true, reason, revision? }`. |
+| `POST …/edl/<kind>/photos` | `write` + origine | multipart `file`, `legend?` ; 12 max. |
+| `GET …/edl/<kind>/photos/<photoId>` | `detail` | Octets WebP. |
+| `DELETE …/edl/<kind>/photos/<photoId>` | `write` + origine | Refusé si verrouillé. |
+
+`read` (« Occupation ») : 403 sur toutes ces routes (clés `edl.*` de `ROUTE_LEVEL`, testées). **Interface** : bouton « État des lieux » (avancement : entrée / sortie « à faire », « brouillon », « signature partielle », « signé ») dans le formulaire (`write`) et le détail (`detail`, lecture seule) ; Bonne / Mauvaise en boutons de 48 px minimum.
+
+**Retour arrière** : retirer le code (le reste du module ne le référence pas) ; les fichiers `edl/` et `edl-photos/` peuvent rester (ignorés) ou être supprimés, ils sont indépendants de `reservations.json`. Sauvegarder `DATA_DIR/salle-des-fetes/` en entier (photos et signatures comprises) avant tout déploiement.
+
 **Agenda public (préparation)** : `projectPublic()` (`lib/salle-des-fetes/logic.ts`) renvoie `{ id, title, startDate, endDate, rooms }` pour les seules réservations `confirmee` avec `publicVisible`, titre = `publicTitle` sinon `purpose`. **Non exposée** : aucune route ni page publique ; à brancher (et à ajouter à `robots`/sitemap au besoin) lors du volet public.
 
 **Interface** : calendrier lundi→dimanche (≥ 768 px) et liste du mois sur téléphone, recherche et filtres (mémorisés), tableau de bord (écriture), formulaire et détail en `<dialog>`, impression (l'en-tête, le pied et la navigation sont masqués), actualisation toutes les 30 s et au retour sur l'onglet (suspendue pendant qu'un formulaire est ouvert). Charte du site (jetons, `PageHero` slim, champs de `components/bureau/fields.tsx`).

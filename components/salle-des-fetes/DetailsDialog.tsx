@@ -2,7 +2,8 @@
 
 import type { AuditEvent } from "@/lib/salle-des-fetes/types";
 import { roomLabel } from "@/lib/salle-des-fetes/logic";
-import { AUDIT_LABEL, fullRange, statusLabel, type Item } from "./format";
+import { auditLabel, fullRange, statusLabel, type Item } from "./format";
+import { EdlButton } from "./EdlDialog";
 import { Modal, ModalHeader } from "./Modal";
 
 const yn = (v?: string) => (v ? (v === "oui" ? "Oui" : "Non") : "");
@@ -27,7 +28,8 @@ export function DetailsDialog({ item, audit, onClose }: { item: Item; audit?: Au
   return (
     <Modal labelledBy="sdf-details-title" onClose={onClose}>
       <ModalHeader id="sdf-details-title" kicker="Détail de la réservation" title={item.purpose || "Réservation"} onClose={onClose} />
-      <dl className="divide-y divide-border-subtle">
+      <EdlButton reservation={item} canWrite={false} />
+      <dl className="mt-3 divide-y divide-border-subtle">
         {rows.map(([k, v]) => (
           <div key={k} className="grid gap-1 py-2.5 sm:grid-cols-[11rem_1fr]">
             <dt className="font-semibold text-ink-muted">{k}</dt>
@@ -43,7 +45,7 @@ export function DetailsDialog({ item, audit, onClose }: { item: Item; audit?: Au
           <ol className="mt-2 space-y-2">
             {audit.map((e) => (
               <li key={e.id} className="rounded-xl bg-canvas px-3 py-2">
-                <strong>{AUDIT_LABEL[e.action] ?? "Modification"}</strong>
+                <strong>{auditLabel(e)}</strong>
                 <br />
                 <span className="text-ink-muted">
                   {[e.actor, new Date(e.at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })].filter(Boolean).join(" · ")}

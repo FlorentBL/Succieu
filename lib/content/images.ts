@@ -41,11 +41,10 @@ export function detectImageExt(buf: Uint8Array): "jpg" | "png" | "webp" | null {
 }
 
 /**
- * Valide l’image, la redresse selon son orientation EXIF, la réduit à IMAGE_MAX_SIDE px,
- * la convertit en WebP sans métadonnées (dont la position GPS) et l’enregistre sous un nom
- * aléatoire ; retourne ce nom.
+ * Valide l’image, la redresse selon son orientation EXIF, la réduit à IMAGE_MAX_SIDE px et la convertit
+ * en WebP sans métadonnées (dont la position GPS). Retourne les octets WebP (rien n’est écrit).
  */
-export async function saveImage(buf: Buffer): Promise<string> {
+export async function toWebp(buf: Buffer): Promise<Buffer> {
   if (buf.length === 0) {
     throw new AppError("validation_failed", "Fichier vide.");
   }
@@ -55,9 +54,8 @@ export async function saveImage(buf: Buffer): Promise<string> {
   if (!detectImageExt(buf)) {
     throw new AppError("unsupported_media", "Format d'image non accepté (jpeg, png ou webp).");
   }
-  let webp: Buffer;
   try {
-    webp = await sharp(buf, { limitInputPixels: 120_000_000 })
+    return await sharp(buf, { limitInputPixels: 120_000_000 })
       .rotate()
       .resize({ width: IMAGE_MAX_SIDE, height: IMAGE_MAX_SIDE, fit: "inside", withoutEnlargement: true })
       .webp({ quality: WEBP_QUALITY })
@@ -65,6 +63,11 @@ export async function saveImage(buf: Buffer): Promise<string> {
   } catch {
     throw new AppError("unsupported_media", "Image illisible ou endommagée.");
   }
+}
+
+/** Convertit via toWebp puis enregistre sous un nom aléatoire ; retourne ce nom. */
+export async function saveImage(buf: Buffer): Promise<string> {
+  const webp = await toWebp(buf);
   const name = `${randomBytes(16).toString("hex")}.webp`;
   await writeFileAtomic(dataPath("uploads", name), webp);
   return name;
