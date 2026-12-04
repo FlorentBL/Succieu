@@ -28,14 +28,15 @@ export function EdlSheet({ kind, passage, entree, reservation }: {
         {/* eslint-disable-next-line @next/next/no-img-element -- logo statique du site */}
         <img src="/logo-succieu-trim.png" alt="Succieu" className="h-12 w-auto print:h-10" />
       </div>
-      <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-0.5">
+      <dl className="mt-2 grid gap-x-6 gap-y-0.5 sm:grid-cols-2 print:grid-cols-2">
         <div><dt className="inline font-semibold">Réservation n° </dt><dd className="inline">{reservation.id}</dd></div>
         <div><dt className="inline font-semibold">Locataire : </dt><dd className="inline">{reservation.name || "—"}</dd></div>
         <div><dt className="inline font-semibold">Date d’entrée : </dt><dd className="inline">{longDate(reservation.startDate)}</dd></div>
         <div><dt className="inline font-semibold">Date de sortie : </dt><dd className="inline">{longDate(reservation.endDate)}</dd></div>
       </dl>
 
-      <table className="mt-3 w-full border-collapse">
+      <div className="mt-3 overflow-x-auto print:overflow-visible">
+      <table className="w-full min-w-[34rem] border-collapse print:min-w-0">
         <thead>
           <tr className="bg-canvas text-left print:bg-transparent">
             <th className="border border-ink/40 px-1.5 py-1">&nbsp;</th>
@@ -46,7 +47,7 @@ export function EdlSheet({ kind, passage, entree, reservation }: {
         </thead>
         {EDL_SECTIONS.map((s) => (
           <tbody key={s.key} className="break-inside-avoid">
-            <tr><th colSpan={kind === "sortie" ? 5 : 4} className="border border-ink/40 bg-pre-pale px-1.5 py-0.5 text-left print:bg-[#eee]">{s.label}</th></tr>
+            <tr><th colSpan={kind === "sortie" ? 5 : 4} className="border border-ink/40 bg-pre-pale px-1.5 py-0.5 print:py-0 text-left print:bg-[#eee]">{s.label}</th></tr>
             {s.lines.map((l) => {
               const id = lineId(s.key, l.key);
               const cur = passage.lines[id];
@@ -54,36 +55,37 @@ export function EdlSheet({ kind, passage, entree, reservation }: {
               const gap = gaps[id];
               return (
                 <tr key={id} className={gap ? "font-semibold" : ""}>
-                  <td className="border border-ink/40 px-1.5 py-0.5">{l.label}{gap ? <span className="ml-1 text-tuile print:text-black">◄ écart</span> : null}</td>
-                  {PROPRETE.map((p) => <td key={p} className="border border-ink/40 text-center text-base">{box(cur?.proprete === p)}</td>)}
+                  <td className="border border-ink/40 px-1.5 py-0.5 print:py-0">{l.label}{gap ? <span className="ml-1 text-tuile print:text-black">◄ écart</span> : null}</td>
+                  {PROPRETE.map((p) => <td key={p} className="border border-ink/40 text-center text-base print:leading-tight">{box(cur?.proprete === p)}</td>)}
                   {kind === "sortie" ? (
-                    <td className="border border-ink/40 px-1.5 py-0.5 text-[0.85em] font-normal">
+                    <td className="border border-ink/40 px-1.5 py-0.5 print:py-0 text-[0.85em] font-normal">
                       {before?.proprete ? PROPRETE_LABEL[before.proprete] : "—"}{before?.observations ? ` · ${before.observations}` : ""}
                     </td>
                   ) : null}
-                  <td className={`whitespace-pre-wrap border border-ink/40 px-1.5 py-0.5 ${gap ? "bg-tuile-pale print:bg-[#f3f3f3]" : ""}`}>{cur?.observations ?? ""}</td>
+                  <td className={`whitespace-pre-wrap border border-ink/40 px-1.5 py-0.5 print:py-0 ${gap ? "bg-tuile-pale print:bg-[#f3f3f3]" : ""}`}>{cur?.observations ?? ""}</td>
                 </tr>
               );
             })}
           </tbody>
         ))}
       </table>
+      </div>
 
       <h2 className="mt-3 font-bold">Consignes</h2>
-      <ul className="grid grid-cols-2 gap-x-6">
+      <ul className="grid gap-x-6 sm:grid-cols-2 print:grid-cols-2">
         {EDL_CONSIGNES.map((c) => (
           <li key={c.key}>{box(!!passage.consignes[c.key])} {c.label}{"warning" in c ? <> — <strong>{c.warning}</strong></> : null}</li>
         ))}
       </ul>
 
       <p className="mt-3 font-semibold">{EDL_COPIES_NOTE}</p>
-      <div className="mt-2 grid grid-cols-2 gap-6">
+      <div className="mt-2 grid gap-6 sm:grid-cols-2 print:grid-cols-2">
         {SIGN_ROLES.map((role) => {
           const sig = passage.signatures[role];
           return (
             <div key={role} className="break-inside-avoid">
               <p className="font-semibold">Signature du {SIGN_ROLE_LABEL[role].toLowerCase()}</p>
-              <div className="flex h-20 items-center rounded border border-ink/40 bg-white print:h-[22mm]">
+              <div className="flex h-20 items-center rounded border border-ink/40 bg-white print:h-[18mm]">
                 {sig ? (
                   // eslint-disable-next-line @next/next/no-img-element -- PNG en base64
                   <img src={`data:image/png;base64,${sig.png}`} alt={`Signature de ${sig.name}`} className="max-h-full max-w-full" />

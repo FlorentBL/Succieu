@@ -31,7 +31,7 @@ export default async function EdlPrintPage({ params, searchParams }: { params: P
   const kinds = isKind(passage) ? [passage] : EDL_KINDS;
   const shown = kinds.filter((k) => edl[k]);
   return (
-    <PageShell className="pb-16 pt-6">
+    <PageShell className="pb-16 pt-6 print:max-w-none print:p-0">
       {/* Impression A4 : en-tête, navigation et pied du site masqués, une page par passage. */}
       <style>{`@media print { header, footer, nav { display: none !important; } @page { size: A4; margin: 10mm; } .edl-sheet { break-after: page; } .edl-sheet:last-child { break-after: auto; } }`}</style>
       <div className="mb-4 flex flex-wrap items-center gap-3 print:hidden">
