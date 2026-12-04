@@ -37,4 +37,12 @@ export const AUDIT_LABEL: Record<string, string> = {
   changement_statut: "Statut modifié",
   suppression: "Réservation annulée",
   restauration: "Réservation restaurée",
+  edl_modification: "État des lieux modifié",
+  edl_signature: "État des lieux signé",
+  edl_reouverture: "État des lieux rouvert",
+  edl_photo_ajout: "Photo d’état des lieux ajoutée",
+  edl_photo_suppression: "Photo d’état des lieux supprimée",
 };
+/** Libellé d'un événement du journal, avec le passage concerné pour l'état des lieux. */
+export const auditLabel = (e: { action: string; passage?: string }) =>
+  (AUDIT_LABEL[e.action] ?? "Modification") + (e.passage ? ` (${e.passage === "sortie" ? "sortie" : "entrée"})` : "");

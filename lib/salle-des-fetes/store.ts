@@ -111,6 +111,11 @@ export async function getDashboard(full: boolean): Promise<Dashboard> {
   return buildDashboard((await readDb()).reservations, todayParis(), full);
 }
 
+/** Existence d'une réservation (l'état des lieux lui appartient ; 404 sinon). */
+export async function assertReservationExists(id: string): Promise<void> {
+  if (!(await readDb()).reservations.some((x) => x.id === id)) throw notFound();
+}
+
 /** Toutes les réservations (usage interne : projection publique future, résumé de tuile). */
 export async function allReservations(): Promise<Reservation[]> {
   return (await readDb()).reservations;

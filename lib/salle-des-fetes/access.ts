@@ -16,6 +16,14 @@ export const ROUTE_LEVEL = {
   cancel: "write",
   status: "write",
   restore: "write",
+  // État des lieux : lecture (dont photos et signatures) = detail ; remplir, signer, photos, réouvrir = write. Jamais pour read.
+  "edl.get": "detail",
+  "edl.photo.get": "detail",
+  "edl.save": "write",
+  "edl.sign": "write",
+  "edl.reopen": "write",
+  "edl.photo.add": "write",
+  "edl.photo.delete": "write",
 } as const satisfies Record<string, Exclude<AccessLevel, "none">>;
 
 export type SalleRoute = keyof typeof ROUTE_LEVEL;

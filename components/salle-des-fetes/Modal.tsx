@@ -3,7 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
 /** Boîte de dialogue native (<dialog>) : focus piégé, Échap et clic sur le fond ferment. */
-export function Modal({ labelledBy, onClose, children }: { labelledBy: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ labelledBy, onClose, children, wide }: { labelledBy: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -20,7 +20,7 @@ export function Modal({ labelledBy, onClose, children }: { labelledBy: string; o
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}
-      className="m-auto w-[min(46rem,calc(100vw-1rem))] max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-[1.25rem] border border-border-subtle bg-surface p-0 text-ink shadow-2xl backdrop:bg-ink/50"
+      className={`m-auto ${wide ? "w-[min(62rem,calc(100vw-1rem))]" : "w-[min(46rem,calc(100vw-1rem))]"} max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-[1.25rem] border border-border-subtle bg-surface p-0 text-ink shadow-2xl backdrop:bg-ink/50`}
     >
       <div className="p-5 sm:p-7">{children}</div>
     </dialog>

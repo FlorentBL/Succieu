@@ -37,7 +37,7 @@ const RANK: Record<AccessLevel, number> = { none: 0, read: 1, detail: 2, write: 
 
 test("chaque route du module exige son niveau : refus 403 en dessous, accès au-dessus", () => {
   const routes = Object.keys(ROUTE_LEVEL) as SalleRoute[];
-  assert.equal(routes.length, 11);
+  assert.equal(routes.length, 18);
   for (const route of routes) {
     for (const lv of ACCESS_LEVELS) {
       const expected = RANK[lv] >= RANK[ROUTE_LEVEL[route]] ? "ok" : "forbidden";
@@ -52,10 +52,12 @@ test("niveaux exacts par route (occupation = liste seule ; detail = lecture ; é
     {
       list: "read", get: "detail", audit: "detail", dashboard: "detail", "export.csv": "detail", "export.ics": "detail",
       create: "write", update: "write", cancel: "write", status: "write", restore: "write",
+      "edl.get": "detail", "edl.photo.get": "detail",
+      "edl.save": "write", "edl.sign": "write", "edl.reopen": "write", "edl.photo.add": "write", "edl.photo.delete": "write",
     },
   );
   const detail = user("detail");
-  for (const w of ["create", "update", "cancel", "status", "restore"] as const) {
+  for (const w of ["create", "update", "cancel", "status", "restore", "edl.save", "edl.sign", "edl.reopen", "edl.photo.add", "edl.photo.delete"] as const) {
     assert.equal(code(() => checkModule(detail, "salle-des-fetes", ROUTE_LEVEL[w])), "forbidden", w);
   }
   assert.equal(code(() => checkModule(user("none"), "salle-des-fetes", "read")), "forbidden");
@@ -157,4 +159,27 @@ test("modèles de groupe : « detail » jamais proposé hors salle des fêtes", 
   const r = mostFrequentRights(members, "bureau");
   assert.equal(r["salle-des-fetes"], "detail");
   assert.notEqual(r.documents, "detail");
+});
+
+test("état des lieux : Occupation (read) refusé partout, Détail lit seulement, Écriture écrit", () => {
+  const edl = (Object.keys(ROUTE_LEVEL) as SalleRoute[]).filter((r) => r.startsWith("edl."));
+  assert.equal(edl.length, 7);
+  for (const r of edl) {
+    assert.equal(code(() => checkModule(user("read"), "salle-des-fetes", ROUTE_LEVEL[r])), "forbidden", `read ${r}`);
+    assert.equal(code(() => checkModule(user("none"), "salle-des-fetes", ROUTE_LEVEL[r])), "forbidden", `none ${r}`);
+    assert.equal(code(() => checkModule(user("write"), "salle-des-fetes", ROUTE_LEVEL[r])), "ok", `write ${r}`);
+    const reads = r === "edl.get" || r === "edl.photo.get";
+    assert.equal(code(() => checkModule(user("detail"), "salle-des-fetes", ROUTE_LEVEL[r])), reads ? "ok" : "forbidden", `detail ${r}`);
+  }
+});
+
+test("aucune donnée d'état des lieux dans les projections de réservation (Occupation, détail, liste)", async () => {
+  const { a } = await seed();
+  const { saveEdl } = await import("./edl-store");
+  await saveEdl(a.id, "entree", { revision: 0, lines: { "salle.sols": { proprete: "mauvaise", observations: "SECRET-EDL" } } }, "t");
+  for (const full of [false, true]) {
+    const text = JSON.stringify(await listReservations({ month: "2031-05" }, full)) + JSON.stringify(await getReservation(a.id, full)) + JSON.stringify(await getDashboard(full));
+    assert.ok(!text.includes("SECRET-EDL"));
+    assert.ok(!/edl|entree|signatures/i.test(text.replace(/keyHandovers/g, "")), "pas de champ edl");
+  }
 });
