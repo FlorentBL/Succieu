@@ -183,12 +183,12 @@ function PassageEditor({ kind, resId, resName, passage, entree, canWrite, onServ
     return save();
   }
 
-  async function addPhoto(files: FileList | null) {
-    if (!files?.length) return;
+  async function addPhoto(files: File[]) {
+    if (!files.length) return;
     setError("");
     const saved = await ensureSaved();
     if (!saved) return;
-    for (const f of Array.from(files)) {
+    for (const f of files) {
       setBusy("photo");
       try {
         const fd = new FormData();
@@ -332,7 +332,7 @@ function PassageEditor({ kind, resId, resName, passage, entree, canWrite, onServ
 
 function PhotosSection({ passage, resId, kind, editable, busy, onAdd, onRemove }: {
   passage?: EdlPassage; resId: string; kind: EdlKind; editable: boolean; busy: boolean;
-  onAdd: (f: FileList | null) => void; onRemove: (id: string) => void;
+  onAdd: (f: File[]) => void; onRemove: (id: string) => void;
 }) {
   const n = passage?.photos.length ?? 0;
   const full = n >= EDL_LIMITS.photos;
@@ -343,11 +343,11 @@ function PhotosSection({ passage, resId, kind, editable, busy, onAdd, onRemove }
       {editable ? (
         <div className="mt-2 flex flex-wrap gap-2">
           <label className={label}>
-            <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy || full} onChange={(e) => { onAdd(e.target.files); e.target.value = ""; }} />
+            <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy || full} onChange={(e) => { const picked = Array.from(e.target.files ?? []); e.target.value = ""; onAdd(picked); }} />
             Prendre une photo
           </label>
           <label className={label}>
-            <input type="file" accept="image/*" multiple className="sr-only" disabled={busy || full} onChange={(e) => { onAdd(e.target.files); e.target.value = ""; }} />
+            <input type="file" accept="image/*" multiple className="sr-only" disabled={busy || full} onChange={(e) => { const picked = Array.from(e.target.files ?? []); e.target.value = ""; onAdd(picked); }} />
             Choisir dans la galerie
           </label>
           {busy ? <span className="self-center text-sm text-ink-muted" role="status">Envoi de la photo…</span> : null}
